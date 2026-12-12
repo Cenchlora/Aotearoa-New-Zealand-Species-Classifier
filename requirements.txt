@@ -1,0 +1,22 @@
+# Python 3.12. Versions pinned where the model was trained and evaluated with them.
+# Install PyTorch and torchvision from https://pytorch.org for the CUDA version of the machine
+# (the model was trained with the CUDA 12.8 builds: torch==2.11.0+cu128, torchvision==0.26.0+cu128).
+torch==2.11.0
+torchvision==0.26.0
+timm==1.0.30
+tensorboard==2.21.0
+
+numpy
+pillow
+pyyaml
+matplotlib
+
+# data pipeline (taxon lists, download)
+requests
+retrying
+pandas
+tqdm
+
+# app export
+onnx
+onnxruntime

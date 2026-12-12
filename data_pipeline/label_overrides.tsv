@@ -1,0 +1,3 @@
+# Manual changes to the decisions of 04_sanitise_taxa.py, one row per species folder (tab-separated).
+# action: KEEP or DROP; final_label: new class name (leave empty to keep the label); reason: free text.
+folder	action	final_label	reason

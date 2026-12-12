@@ -1,0 +1,93 @@
+# Settings for every stage of the pipeline.
+# Relative paths are resolved against work_dir.
+
+work_dir: /path/to/work_dir        # folder that holds all data, lists and outputs
+manifest: manifest.txt             # list of downloaded files (data/<species>/<file>), written after the download
+logs_dir: logs                     # failure and progress logs of all stages
+
+inaturalist:
+  place_id: 6803                   # New Zealand
+  # An observation is used if its licence is one of these; all of its photos are downloaded.
+  licenses: [cc0, cc-by, cc-by-nc]
+
+taxa:
+  dir: taxa                        # taxon list files (01, 02)
+  json_research: inaturalist_api_all_nz_species_research.json
+  json_captive: inaturalist_api_all_nz_species_captive.json
+  csv: 02_taxon_collected_data.csv
+
+download:
+  data_dir: data                   # one folder per species: data/<species>/<obs_id>-<photo_id>.<ext>
+  image_size: large                # iNaturalist photo size (longest side 1024 px)
+  num_workers: 50                  # concurrent image downloads
+  # iNaturalist API usage limits; they apply per public IP address
+  api_requests_per_minute: 50
+  api_requests_per_day: 9000
+  media_gb_per_hour: 4.5
+  media_gb_per_day: 22
+  update_margin_hours: 24          # --update: overlap with the previous run, to miss nothing at the boundary
+  superseded_dir: superseded       # --update: files of re-identified observations moved here
+  pruned_dir: pruned               # --prune: files of observations no longer returned moved here
+
+resize:
+  dst_dir: data_512                # data/<species>/<name>.<ext> -> data_512/<species>/<name>.png
+  size: 512                        # length of the shorter side
+  upscale: true                    # also enlarge images whose shorter side is below `size`
+  workers: 0                       # parallel processes; 0 = number of CPU cores
+  nice: 10                         # lower CPU priority (0 = normal)
+
+sanitise:
+  plan: sanitise_plan.tsv          # one row per species folder: KEEP / MERGE / DROP / EMPTY
+  cache: inat_taxa_cache.json      # cached iNaturalist taxon records
+  overrides: data_pipeline/label_overrides.tsv   # relative to this file; manual changes (optional)
+  drop_kingdoms: [Viruses]
+  hybrids: keep                    # keep or drop
+  min_images: 0                    # 0 = no threshold
+  min_obs: 0
+
+split:
+  out_dir: splits                  # classes.tsv, train/val/test/train_full.tsv, excluded_files.tsv, summary.txt
+  seed: 0
+  gif_min_share: 0.5               # GIFs are kept only in classes where they are at least this share of the images
+  exclude_lists: []                # optional extra files with paths to leave out (relative to this file)
+
+train:
+  out_dir: training_output         # checkpoints, TensorBoard logs, run configs (relative to work_dir)
+  gpus: 4                          # 1, 2 or 4; gradient accumulation 4 / gpus keeps the global batch at 1,024
+  model_size: s                    # s (per-GPU batch 256, crop 300), m (96, 384) or l (48, 384)
+  epochs_head: 5                   # stage 1: classifier head only
+  epochs_full: 495                 # stage 2: whole network
+  ckpt_every: 5                    # checkpoint_epoch<N>.pth every N epochs
+  latest_every: 1                  # checkpoint_latest.pth every N epochs in between (0 = off)
+  seed: 0
+  total_workers: 100               # data-loading processes over all GPUs
+  port: 8888                       # local port for the GPU processes to talk to each other
+  compile: true                    # torch.compile
+
+evaluate:
+  out_dir: evaluation_output       # test_epoch<N>.csv, summary_epoch<N>.json, tensorboard/ (relative to work_dir)
+  epochs: all                      # 'all' or a list such as 0,5,135
+  resize: 416                      # Resize(416) -> CenterCrop(384), as Wang et al.'s validate.py
+  crop: 384
+  batch: 64
+  workers: 14                      # data-loading processes
+
+export:
+  out_dir: app_export              # ONNX model, check report, labels.tsv (relative to work_dir)
+  epoch: null                      # checkpoint to export; null = the last checkpoint of the training run
+  opset: 17
+  check_images: 2000               # seeded test images for the ONNX vs PyTorch check
+  seed: 0
+
+wang:
+  # Wang et al.'s files (optional; steps that need a file that is not given are skipped):
+  metadata_json: ""                # species_14991_metadata.json from their app (class list)
+  gbif_zip: ""                     # GBIF download 0002035-230828120925497 (DOI 10.15468/dl.6f7wzs)
+  instructions: ""                 # refined_instructions.txt from their repository (their label sanitation)
+  names_dir: wang_names            # iNaturalist name check of their class names, with cache (relative to work_dir)
+  match_dir: wang_match            # class matching (relative to work_dir)
+  eval_out_dir: wang_evaluation_output   # test results on Wang et al.'s classes (relative to work_dir)
+  analysis_dir: wang_analysis      # reconstruction of their data from the GBIF download (relative to work_dir)
+
+analysis:
+  out_dir: figures                 # figures and tables (relative to work_dir); each run writes a new subfolder
